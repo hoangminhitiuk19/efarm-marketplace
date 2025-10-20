@@ -1,13 +1,20 @@
 
 import { GoogleGenAI } from "@google/genai";
 
-const API_KEY = process.env.API_KEY;
+let ai: GoogleGenAI | null = null;
 
-if (!API_KEY) {
-  console.warn("API_KEY is not set. AI features will not work.");
+// Lazily initialize the AI client to avoid app crash if API key is missing
+function getAiClient(): GoogleGenAI | null {
+  const API_KEY = process.env.API_KEY;
+  if (!API_KEY) {
+    console.warn("API_KEY is not set. AI features will not work.");
+    return null;
+  }
+  if (!ai) {
+    ai = new GoogleGenAI({ apiKey: API_KEY });
+  }
+  return ai;
 }
-
-const ai = new GoogleGenAI({ apiKey: API_KEY });
 
 const model = 'gemini-2.5-flash';
 const systemInstruction = `You are a friendly and knowledgeable assistant for FarmFresh Marketplace, an online store that sells fresh produce and artisanal goods directly from local farmers. 
@@ -17,12 +24,13 @@ If a user asks a question unrelated to the marketplace, farming, food, or cookin
 Do not make up information about products not in our store. You can offer general advice.`;
 
 export async function runChat(userMessage: string): Promise<string> {
-  if (!API_KEY) {
+  const client = getAiClient();
+  if (!client) {
     return "The AI assistant is currently unavailable because the API key is not configured.";
   }
   
   try {
-    const response = await ai.models.generateContent({
+    const response = await client.models.generateContent({
       model,
       contents: userMessage,
       config: {
